@@ -40,7 +40,7 @@ void getExistingMemberstoReturnExpectedName() {
     given()
     .contentType(ContentType.JSON)
     .body("""
-        {"id": %d, "name": "David"}  
+        {"id": %d, "name": "WrongName"}  
         """.formatted(memberId))
     .when()
       .post("/api/members")
