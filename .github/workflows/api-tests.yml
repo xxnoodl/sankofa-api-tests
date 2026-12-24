@@ -1,0 +1,57 @@
+name: api-tests
+
+on: [push]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: xxnoodl/sankofa_shi
+          path: api
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Build the API
+        working-directory: api
+        run: |
+          chmod +x gradlew
+          ./gradlew bootJar
+
+      - name: Start the API
+        run: |
+          java -jar api/build/libs/*.jar --server.port=8001 > api.log 2>&1 &
+
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8001/api/members > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          cat api.log
+          exit 1
+
+      - name: Run the test suite
+        run: |
+          docker build -t sankofa-tests .
+          docker run --rm --network host \
+            -v "$PWD/target:/suite/target" \
+            sankofa-tests \
+            -DbaseUrl=http://localhost:8001 \
+            -DfailIfNoTests=true
+
+      - name: Publish test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: target/surefire-reports
+          if-no-files-found: error
